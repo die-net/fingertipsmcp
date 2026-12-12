@@ -19,8 +19,10 @@ class PageNodes(
     /**
      * Runs [block], and once more after a start of [pkg] when it failed for want of the nodes. A
      * start changes the screen, so only calls that act on it come here, and [block] has to be safe
-     * to run again from that failure. When the nodes stay off, the second run says so. A start
-     * hides the keyboard, which moves the page, so [moved] waits that out before the second run.
+     * to run again from that failure. When the nodes stay off, the second run fails with
+     * [STAYED_OFF_MESSAGE], which says the start did not help, since [block]'s own message for a
+     * page with its nodes off is for a call that never started Chrome. A start hides the keyboard,
+     * which moves the page, so [moved] waits that out before the second run.
      */
     suspend fun <T> restoring(
         pkg: String?,
@@ -34,11 +36,23 @@ class PageNodes(
             start(pkg)
             settled(RETURN_MS) { hasContent { bounds(pkg) } }
             moved()
-            block()
+            try {
+                block()
+            } catch (again: ApiException) {
+                if (again.error != PAGE_NODES_OFF) throw again
+                throw ApiException(again.status, PAGE_NODES_OFF, STAYED_OFF_MESSAGE, cause = again)
+            }
         }
 
-    private companion object {
-        const val RETURN_MS = 5_000L
+    companion object {
+        private const val RETURN_MS = 5_000L
+
+        /** What a call that acts says when starting Chrome did not bring a page's nodes back. */
+        const val STAYED_OFF_MESSAGE: String =
+            "Chrome turned off its accessibility nodes for this page, and starting Chrome did not " +
+                "turn them back on, so FingertipsMCP cannot place a touch on it. The page itself is " +
+                "fine: browser_read works, and so do input cdp-mouse for a tap and input cdp for " +
+                "text and keys."
     }
 }
 

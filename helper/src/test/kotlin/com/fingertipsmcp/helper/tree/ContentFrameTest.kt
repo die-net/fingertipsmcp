@@ -67,6 +67,10 @@ class ContentFrameTest {
                 frame { listOf(nodesOff) }.find("com.android.chrome")
             }
         assertEquals("page_nodes_off", failure.error)
+        // A read never starts Chrome, and no start is known to bring the nodes back on every
+        // Chrome.
+        assertTrue(failure.message!!.contains("input cdp-mouse"))
+        assertFalse(failure.message!!.contains("app_launch"))
         assertTrue(frame { listOf(nodesOff) }.nodesOff())
     }
 

@@ -141,15 +141,15 @@ internal class ContentFrame(
         private const val MIN_EDGE = 20
         private const val COMPOSITOR_ID = "/compositor_view_holder"
 
-        /** The page is on screen, but its nodes are gone. Actions recover from this one. */
+        /** The page is on screen, but its nodes are gone. Actions try to recover from this one. */
         fun pageNodesOff(): ApiException =
             ApiException(
                 409,
                 PAGE_NODES_OFF,
                 "Chrome turned off its accessibility nodes for this page, so FingertipsMCP cannot see " +
-                    "what is in it or place a touch on it. The page itself is fine: browser_read " +
-                    "and input cdp still work. Starting Chrome with app_launch, or switching " +
-                    "tabs and back, turns them on again.",
+                    "what is in it or place a touch on it. The page itself is fine: browser_read works, " +
+                    "and so do input cdp-mouse for a tap and input cdp for text and keys. A call " +
+                    "that acts starts Chrome once to turn them back on, and a read never does.",
             )
 
         /** The roots of [windows]' application windows, of [packageName] when it is not null. */

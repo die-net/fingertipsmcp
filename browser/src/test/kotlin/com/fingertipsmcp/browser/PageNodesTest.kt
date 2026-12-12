@@ -5,6 +5,7 @@ import com.fingertipsmcp.model.PAGE_NODES_OFF
 import com.fingertipsmcp.model.Rect
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PageNodesTest {
@@ -56,6 +57,22 @@ class PageNodesTest {
         nodesReturn = false
         assertEquals(PAGE_NODES_OFF, failure { nodes.restoring(CHROME) { find() } }.error)
         assertEquals(listOf(CHROME), starts)
+    }
+
+    @Test
+    fun `a failed start is said so`() = runTest {
+        nodesReturn = false
+        val failed = failure { nodes.restoring(CHROME) { find() } }
+        assertEquals(409, failed.status)
+        assertEquals(PageNodes.STAYED_OFF_MESSAGE, failed.message)
+        assertTrue(failed.message!!.contains("starting Chrome did not"))
+        assertTrue(failed.message!!.contains("input cdp-mouse"))
+    }
+
+    @Test
+    fun `no package keeps its message`() = runTest {
+        val failed = failure { nodes.restoring(null) { find() } }
+        assertEquals("off", failed.message)
     }
 
     @Test

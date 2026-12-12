@@ -674,6 +674,7 @@ With the app killed and restarted beside a live helper, on the Android 13 and 16
 - A release and a dev helper side by side, with the UiAutomation contention, which needs a release build.
 - The occasional `content_unavailable` on a new tab on Chrome 133, as above: what the tree holds when it happens.
 - UiAutomation idling out after the app process is killed and restarted, as above.
+- Chrome 158 on a real Android 10 phone. A report had the nodes on, then a `touch` tap failing `page_nodes_off` a few seconds after a new tab's first read, and an activity start and `app_launch` not helping. No device has reproduced it yet. Whether Chrome 158 turns the nodes off after showing them, and whether an activity start, `app_launch`, a tab switch away and back, or opening and closing a tab brings them back, are unchecked.
 
 ## The on-screen keyboard
 
