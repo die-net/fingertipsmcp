@@ -223,7 +223,14 @@ internal class NsdRecordBrowser(private val context: Context) : RecordBrowser {
                 Log.w(TAG, "Could not browse wireless debugging", error)
                 listener.failed()
             }
-        return AutoCloseable { runCatching { nsd.stopServiceDiscovery(discovery) } }
+        return AutoCloseable {
+            try {
+                nsd.stopServiceDiscovery(discovery)
+            } catch (_: IllegalArgumentException) {
+                // NsdManager no longer holds a discovery that failed to start, so there is none
+                // to stop.
+            }
+        }
     }
 
     private class Discovery(private val nsd: NsdManager, private val listener: RecordListener) :
