@@ -11,7 +11,6 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
-import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import java.nio.ByteBuffer
@@ -23,7 +22,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * Copies mirrored frames onto the encoder's input surface, and can draw the last one again.
+ * Copies mirrored frames onto the encoder's input surface, at most `fps` a second, and can draw the
+ * last one again.
  *
  * The mirror only draws when the screen changes, so on a still screen nothing reaches the encoder.
  * A sync-frame request then waits forever, and a viewer cannot tell a still screen from a dead one.
@@ -43,6 +43,7 @@ internal class FrameRelay(
     encoderSurface: Surface,
     private val width: Int,
     private val height: Int,
+    fps: Int,
     private val onFailure: (String) -> Unit,
 ) {
     private val thread = HandlerThread("fingertips-relay").apply { start() }
@@ -60,7 +61,7 @@ internal class FrameRelay(
     private var hasFrame = false
     private var released = false
     private var lastPtsNs = 0L
-    private val plan = RedrawPlan()
+    private val plan = RedrawPlan(gapNs = RedrawPlan.gapNs(fps))
     private val matrix = FloatArray(16)
     private val quad: FloatBuffer =
         ByteBuffer.allocateDirect(QUAD.size * Float.SIZE_BYTES)
@@ -92,8 +93,8 @@ internal class FrameRelay(
     fun redraw() {
         handler.post {
             if (!released && hasFrame) {
-                draw()
-                schedule()
+                plan.redrawRequested(System.nanoTime())
+                tick()
             }
         }
     }
@@ -225,25 +226,40 @@ internal class FrameRelay(
         }
         mirrored.getTransformMatrix(matrix)
         hasFrame = true
-        plan.mirrored(SystemClock.uptimeMillis())
-        draw()
-        schedule()
+        plan.mirrored(System.nanoTime())
+        tick()
+    }
+
+    /**
+     * Draws if [plan] says one is due, then waits for the next. The texture holds the latest
+     * mirrored frame, so frames that arrive while a draw waits for its gap are skipped and the
+     * latest is drawn.
+     */
+    private fun tick() {
+        val now = System.nanoTime()
+        if (plan.due(now)) draw(now)
+        if (!released) schedule()
     }
 
     private fun schedule() {
         handler.removeCallbacksAndMessages(tickToken)
-        plan.delayMs(SystemClock.uptimeMillis())?.let {
-            handler.postDelayed(::onTick, tickToken, it)
+        val now = System.nanoTime()
+        plan.delayNs(now)?.let {
+            // The Looper delivers a message when uptimeMillis() reaches its time, and
+            // uptimeMillis()
+            // is CLOCK_MONOTONIC in whole ms, rounded down: libutils' SystemClock.cpp. nanoTime()
+            // is the same clock: libcore's System.c. So a tick posted at the due time rounded up is
+            // never early. Rounding only the delay would be, by up to 1 ms.
+            handler.postAtTime(::onTick, tickToken, RedrawPlan.tickAtMs(now, it))
         }
     }
 
     private fun onTick() {
-        if (released) return
-        if (plan.due(SystemClock.uptimeMillis())) draw()
-        schedule()
+        if (!released) tick()
     }
 
-    private fun draw() {
+    /** Draws the texture's latest frame. [startNs] is the time [plan] said a draw was due at. */
+    private fun draw(startNs: Long) {
         GLES20.glViewport(0, 0, width, height)
         GLES20.glUseProgram(program)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -265,7 +281,7 @@ internal class FrameRelay(
             return
         }
         lastPtsNs = pts
-        plan.drew(SystemClock.uptimeMillis())
+        plan.drew(startNs)
     }
 
     /** Stops drawing, as [release] would, and reports [reason] once. */
