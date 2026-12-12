@@ -20,6 +20,11 @@ class HelperConnection(private val bus: EventBus, private val idleStatus: Helper
     private val statusFlow = MutableStateFlow(idleStatus)
     @Volatile private var helper: IHelper? = null
     @Volatile private var binder: IBinder? = null
+    /**
+     * The death link on [binder], which names that binder, so a replaced helper's death is told
+     * apart.
+     */
+    @Volatile private var deathLink: IBinder.DeathRecipient? = null
 
     @Volatile
     var recoveredAtMs: Long? = null
@@ -47,17 +52,18 @@ class HelperConnection(private val bus: EventBus, private val idleStatus: Helper
         readyListeners += listener
     }
 
-    private val deathRecipient = IBinder.DeathRecipient { onHelperDied() }
-
     /** Adds a callback that runs when the helper process dies, before [onDied]. */
     fun addDeathListener(listener: () -> Unit) {
         deathListeners += listener
     }
 
-    private fun onHelperDied() {
+    private fun onHelperDied(dead: IBinder) {
         synchronized(this) {
+            // A helper that died as a newer one registered is no longer the one in use.
+            if (binder !== dead) return
             helper = null
             binder = null
+            deathLink = null
         }
         Log.w(TAG, "Helper died")
         setStatus(idleStatus)
@@ -142,17 +148,24 @@ class HelperConnection(private val bus: EventBus, private val idleStatus: Helper
 
     private fun accept(newBinder: IBinder, proxy: IHelper): Boolean {
         val previous = binder
+        val previousLink = deathLink
         val replaced = previous != null && previous != newBinder
         if (previous != newBinder) {
+            val link = IBinder.DeathRecipient { onHelperDied(newBinder) }
             try {
-                newBinder.linkToDeath(deathRecipient, 0)
+                newBinder.linkToDeath(link, 0)
             } catch (e: RemoteException) {
                 Log.w(TAG, "Helper died before registration", e)
                 return false
             }
+            deathLink = link
         }
         if (replaced) {
-            runCatching { previous.unlinkToDeath(deathRecipient, 0) }
+            // False when the previous helper has already died. Its death notice may still come,
+            // and then finds the new binder in place and changes nothing.
+            if (previousLink != null) {
+                previous.unlinkToDeath(previousLink, 0)
+            }
             // The old process may still hold UiAutomation. A second one cannot register until it
             // exits, and global buttons then fail.
             helper?.let { stopPrevious(it) }
