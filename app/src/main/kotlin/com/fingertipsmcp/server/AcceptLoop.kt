@@ -65,8 +65,11 @@ internal class AcceptLoop<T : Closeable>(
                         return
                     }
                 if (stopped) {
-                    // A failed close leaves nothing to do, and the thread still has to exit.
-                    runCatching { client.close() }
+                    try {
+                        client.close()
+                    } catch (_: IOException) {
+                        // A failed close leaves nothing to do, and the thread still has to exit.
+                    }
                     return
                 }
                 // Undispatched, so the block runs and closes the client even when the scope is

@@ -103,8 +103,11 @@ class AbstractHttpEngine(
                     input = socket.inputStream.toByteReadChannel(),
                     output =
                         ShutdownOnClose(socket.outputStream.asByteWriteChannel()) {
-                            // The client may have closed the socket already.
-                            runCatching { socket.shutdownOutput() }
+                            try {
+                                socket.shutdownOutput()
+                            } catch (_: IOException) {
+                                // The client may have closed the socket already.
+                            }
                         },
                     remoteAddress = null,
                     localAddress = null,
