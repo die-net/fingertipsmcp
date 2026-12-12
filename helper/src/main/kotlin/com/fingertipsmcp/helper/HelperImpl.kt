@@ -155,7 +155,8 @@ internal open class HelperImpl : IHelper.Stub() {
     @Suppress("ExitOutsideMain") // The app asked this process to stop.
     override fun shutdown() {
         enforceCaller()
-        runCatching { tree.shutdown() }
+        // UiAutomationSession logs a disconnect that fails, and TreeHost a client that is gone.
+        tree.shutdown()
         Log.i(TAG, "shutdown")
         System.exit(0)
     }
