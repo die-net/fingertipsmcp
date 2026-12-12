@@ -351,10 +351,13 @@ internal class CdpRouter(private val send: (String) -> Unit) {
             answer.getOrNull()?.attached?.let(::release)
             return
         }
-        answer.fold(
-            onSuccess = waiter.deferred::complete,
-            onFailure = waiter.deferred::completeExceptionally,
-        )
+        // detached and failAll unlist a waiter under the gate before they fail it, so completing
+        // a waiter this found listed can't find it already done.
+        val _ =
+            answer.fold(
+                onSuccess = waiter.deferred::complete,
+                onFailure = waiter.deferred::completeExceptionally,
+            )
     }
 
     /** The answer to [waiter], with the route of the session an attach made. Holds the gate. */

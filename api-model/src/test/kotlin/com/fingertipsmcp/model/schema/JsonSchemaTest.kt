@@ -147,7 +147,7 @@ class JsonSchemaTest {
         assertEquals(LogLevel.WARNING, json.decodeFromString(serializer<LogLevel>(), "\"Warning\""))
         val failure =
             assertThrows<SerializationException> {
-                json.decodeFromString(serializer<NodeState>(), "\"bogus\"")
+                val _ = json.decodeFromString(serializer<NodeState>(), "\"bogus\"")
             }
         assertTrue(failure.message.orEmpty().contains("present"))
     }

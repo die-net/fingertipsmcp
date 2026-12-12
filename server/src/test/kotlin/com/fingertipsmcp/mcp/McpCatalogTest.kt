@@ -130,7 +130,9 @@ class McpCatalogTest {
             val defs = tool.schema.defs ?: JsonObject(emptyMap())
             // One sample of the required fields decodes as every part.
             val sample = sampleObject(properties, tool.schema.required.orEmpty(), defs)
-            tool.arguments.forEach { ApiJson.decodeFromJsonElement(it, sample) }
+            tool.arguments.forEach {
+                val _ = ApiJson.decodeFromJsonElement(it, sample)
+            }
         }
         val browserTap = MCP_TOOLS.first { it.name == "browser_tap" }.schema
         assertEquals(listOf("target"), browserTap.required)
@@ -158,10 +160,12 @@ class McpCatalogTest {
         assertTrue(
             waitItems.jsonObject.containsKey("\$ref") || waitItems.jsonObject.containsKey("oneOf")
         )
-        ApiJson.decodeFromJsonElement(
-            MCP_TOOLS.first { it.name == "tap" }.arguments.first(),
-            buildJsonObject { put("count", 2) },
-        )
+        // Decoding without an error is the check.
+        val _ =
+            ApiJson.decodeFromJsonElement(
+                MCP_TOOLS.first { it.name == "tap" }.arguments.first(),
+                buildJsonObject { put("count", 2) },
+            )
     }
 
     @Test
@@ -220,23 +224,24 @@ class McpCatalogTest {
     fun `bad enum fails to decode`() {
         val failure =
             assertThrows<SerializationException> {
-                ApiJson.decodeFromJsonElement(
-                    MCP_TOOLS.first { it.name == "wait_for" }.arguments.first(),
-                    buildJsonObject {
-                        put(
-                            "all",
-                            buildJsonArray {
-                                add(
-                                    buildJsonObject {
-                                        put("type", "node")
-                                        put("selector", buildJsonObject { put("text", "Ok") })
-                                        put("state", "bogus")
-                                    }
-                                )
-                            },
-                        )
-                    },
-                )
+                val _ =
+                    ApiJson.decodeFromJsonElement(
+                        MCP_TOOLS.first { it.name == "wait_for" }.arguments.first(),
+                        buildJsonObject {
+                            put(
+                                "all",
+                                buildJsonArray {
+                                    add(
+                                        buildJsonObject {
+                                            put("type", "node")
+                                            put("selector", buildJsonObject { put("text", "Ok") })
+                                            put("state", "bogus")
+                                        }
+                                    )
+                                },
+                            )
+                        },
+                    )
             }
         assertTrue(failure.message.orEmpty().contains("bogus"))
     }

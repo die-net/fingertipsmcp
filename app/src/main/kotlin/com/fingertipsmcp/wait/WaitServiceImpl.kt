@@ -48,7 +48,7 @@ internal class WaitServiceImpl(
         validate(request)
         // Waiting never wakes the device on its own, but it does keep the screen from going dark
         // underneath a long wait.
-        prepare(false)
+        val _ = prepare(false)
         val browserWatch =
             BrowserWatch(
                     browser,

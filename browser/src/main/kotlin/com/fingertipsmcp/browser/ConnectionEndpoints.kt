@@ -24,7 +24,8 @@ class ConnectionEndpoints(
     override fun gap(gap: BrowserGap): String = missing
 
     override suspend fun endpoints(): List<DevtoolsSocketInfo> {
-        connection()
+        // Called to start the browser, or fail when it can't be, before listing it.
+        val _ = connection()
         return listOf(DevtoolsSocketInfo(name, pid()))
     }
 

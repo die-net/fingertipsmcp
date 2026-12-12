@@ -91,10 +91,12 @@ internal class PageReader(
     /** Puts the PDF at [url] in the tab [id]. False when [url] is not a PDF. */
     suspend fun loadPdf(id: String, url: String): Boolean {
         var loaded = false
-        onPage(id) { cdp ->
-            loaded = pdf.open(cdp, id, url)
-            EvalResult()
-        }
+        // The PDF replaces whatever the tab held, so whether Chrome had unloaded it doesn't matter.
+        val _ =
+            onPage(id) { cdp ->
+                loaded = pdf.open(cdp, id, url)
+                EvalResult()
+            }
         return loaded
     }
 

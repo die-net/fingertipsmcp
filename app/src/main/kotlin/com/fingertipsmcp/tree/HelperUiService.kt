@@ -25,12 +25,13 @@ class HelperUiService(
         if ((options.maxNodes ?: 1) < 1 || (options.maxChars ?: 1) < 1) {
             throw ApiException.badRequest("maxNodes and maxChars must be at least 1")
         }
-        prepare(options.autoWake)
+        // Only actions report whether the screen had to be woken.
+        val _ = prepare(options.autoWake)
         return tree.snapshot(options)
     }
 
     override suspend fun find(request: FindRequest): FindResult {
-        prepare(true)
+        val _ = prepare(true)
         return tree.find(request)
     }
 

@@ -51,7 +51,8 @@ class AbstractHttpEngine(
 
     @Suppress("MissingUseCall") // closeListener() closes the server socket.
     override fun start(wait: Boolean): ApplicationEngine {
-        applicationProvider()
+        // Fails now, rather than on the first request, when there is no application to serve.
+        val _ = applicationProvider()
         val listening = LocalServerSocket(configuration.socketName)
         resolvedConnectorsDeferred.complete(emptyList())
         listener =

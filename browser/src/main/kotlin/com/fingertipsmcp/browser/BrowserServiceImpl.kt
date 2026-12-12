@@ -649,7 +649,8 @@ class BrowserServiceImpl(
     private suspend fun show(id: String) {
         timers?.clear(id)
         val (socket, chromeId) = parseBrowserTargetId(id)
-        prepare(true)
+        // Only actions report whether the screen had to be woken.
+        val _ = prepare(true)
         val pkg = packageOf(socket)
         try {
             usePage(socket, chromeId) { cdp ->
