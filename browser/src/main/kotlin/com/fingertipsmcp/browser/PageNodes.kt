@@ -59,7 +59,7 @@ class PageNodes(
 /** Whether [bounds] finds the app's content, which is missing until its window is up. */
 internal suspend fun hasContent(bounds: suspend () -> Rect): Boolean =
     try {
-        bounds()
+        val _ = bounds()
         true
     } catch (e: ApiException) {
         if (e.error != "content_unavailable" && e.error != PAGE_NODES_OFF) throw e

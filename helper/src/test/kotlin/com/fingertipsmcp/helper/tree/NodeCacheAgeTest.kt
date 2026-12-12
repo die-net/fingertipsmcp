@@ -2,6 +2,7 @@ package com.fingertipsmcp.helper.tree
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
 /** A cache that no event invalidates, as Chrome's nodes are under UiAutomation. */
@@ -69,7 +70,7 @@ class NodeCacheAgeTest {
 
     @Test
     fun `a failed read still counts`() {
-        runCatching { age.read { error("window gone") } }
+        assertThrows(IllegalStateException::class.java) { age.read { error("window gone") } }
         readField()
         assertEquals(1, clears)
     }

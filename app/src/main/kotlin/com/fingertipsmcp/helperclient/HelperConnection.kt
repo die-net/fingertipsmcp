@@ -164,7 +164,7 @@ class HelperConnection(private val bus: EventBus, private val idleStatus: Helper
             // False when the previous helper has already died. Its death notice may still come,
             // and then finds the new binder in place and changes nothing.
             if (previousLink != null) {
-                previous.unlinkToDeath(previousLink, 0)
+                val _ = previous.unlinkToDeath(previousLink, 0)
             }
             // The old process may still hold UiAutomation. A second one cannot register until it
             // exits, and global buttons then fail.

@@ -24,7 +24,11 @@ internal class NodeCacheAge(
      */
     fun <T> read(block: () -> T): T {
         val fetching = isOld()
-        if (fetching) clearCache()
+        // False only on a release that can't clear the cache, which ShellUiAutomation logs. Each
+        // later try would fail the same way, and the read can only take the nodes it gets.
+        if (fetching) {
+            val _ = clearCache()
+        }
         try {
             return block()
         } finally {

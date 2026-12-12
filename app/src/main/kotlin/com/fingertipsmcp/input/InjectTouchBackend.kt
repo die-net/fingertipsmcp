@@ -92,7 +92,11 @@ internal class InjectTouchBackend(
                 }
             val live = LiveTouch(proxy, device)
             releasingTouches(live::inject) { emit ->
-                playPointerGesture(first, frames, clamp) { emit(it) }
+                // A live frame has no reply to carry a refused event. The person sees it on the
+                // video, and releasingTouches still lifts every contact put down.
+                playPointerGesture(first, frames, clamp) {
+                    val _ = emit(it)
+                }
             }
         }
     }

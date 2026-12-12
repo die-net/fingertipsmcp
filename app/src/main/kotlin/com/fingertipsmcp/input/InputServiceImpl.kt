@@ -72,7 +72,8 @@ class InputServiceImpl(
     override suspend fun pointer(frames: ReceiveChannel<PointerFrame>) {
         while (true) {
             val first = awaitDown(frames) ?: return
-            prepare(true)
+            // A live gesture has no result to report a wake in.
+            val _ = prepare(true)
             try {
                 withContext(io) { touch.playLive(clamp(first), frames, ::clamp) }
             } finally {
