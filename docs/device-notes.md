@@ -792,6 +792,7 @@ On the Android 11 test phone on 2026-10-22, the release build's helper restarted
 - What happens when mDNS misses the pairing dialog, and `pair()` then looks for the port itself. mDNS found the dialog on Android 11, 12, and 13.
 - That the shared mDNS walk finds the pairing dialog and the connect port on the Android 11 and 12 phones, below API 34, where a hung resolve can't be cancelled and `FAILURE_ALREADY_ACTIVE` is what a search waits out. Only the Android 17 emulator has run it. With another device's record on the LAN and the serial known, its record should never be resolved. With the serial not known yet, as on a first pairing, every record is, so a hung foreign one still blocks that search. Also a bare connect to the pairing port leaving the dialog working there, which `pairingPort()` does.
 - The `_adb-tls-pairing` record's name on Android 11. With the serial known, the pairing search now resolves only records named `adb-<serial>-…`, so a different name there means it finds no dialog.
+- A new helper registering while the one it replaces dies. Binder's `unlinkToDeath` documents a false return then, with the old binder's death notice still to come, and the app now ignores a notice for a binder it has replaced. Only a unit test with a fake binder has run it; nobody has provoked the race on a device.
 
 ## The listener's socket
 
