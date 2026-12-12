@@ -207,7 +207,7 @@ internal class VideoStream(
             // A relay that cannot draw would leave viewers a frozen picture that looks alive, so
             // its failure ends the stream as the encoder's own does, and viewers reconnect.
             val frames =
-                FrameRelay(surface, width, height) { reason ->
+                FrameRelay(surface, width, height, spec.fps) { reason ->
                     scope.launch { failLive(encoder, reason) }
                 }
             relay = frames
