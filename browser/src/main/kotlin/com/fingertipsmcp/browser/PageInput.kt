@@ -206,7 +206,10 @@ internal class PageInput(
         focus: TapTarget?,
     ): ActionResult {
         if (request.input in TOUCH_INPUTS) showTab(cdp, pkg)
-        if (focus != null) focusField(cdp, id, focus, pkg, request.input)
+        if (focus != null)
+            focusField(cdp, id, focus, pkg, request.input)?.let { missed ->
+                return missed
+            }
         return when (request.input) {
             BrowserInput.AUTO,
             BrowserInput.TOUCH ->
@@ -325,13 +328,17 @@ internal class PageInput(
         return directionSwipe(boxes, frame, direction, request.distance)
     }
 
+    /**
+     * Focuses the field [focus] names. A focusing touch that did not land is returned, so the text
+     * is not typed into whatever field had focus before.
+     */
     private suspend fun focusField(
         cdp: CdpSession,
         id: String,
         focus: TapTarget,
         pkg: String?,
         input: BrowserInput,
-    ) {
+    ): ActionResult? =
         when (input) {
             BrowserInput.AUTO,
             BrowserInput.TOUCH -> {
@@ -339,12 +346,14 @@ internal class PageInput(
                 val boxes = quads(cdp, id, focus)
                 val rect = screenTarget(boxes, cdp.call("Page.getLayoutMetrics"), content)
                 // Humanized like any other touch: the request has no switch for it.
-                touchAt(rect, true)
+                touchAt(rect, true).takeUnless { it.ok }
             }
             BrowserInput.CDP,
-            BrowserInput.CDP_MOUSE -> focusNode(cdp, id, focus)
+            BrowserInput.CDP_MOUSE -> {
+                focusNode(cdp, id, focus)
+                null
+            }
         }
-    }
 
     private companion object {
         const val DEFAULT_REFRESH_HZ = 60f

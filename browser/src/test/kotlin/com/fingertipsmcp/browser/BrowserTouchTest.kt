@@ -81,6 +81,40 @@ class BrowserTouchTest {
     }
 
     @Test
+    fun `text waits for focusing tap`() {
+        val page =
+            harness.socket(
+                harness.switched() +
+                    empty(1) +
+                    harness.visibility(2, "visible") +
+                    harness.serverTextFrame("""{"id":5,"result":{"root":{"nodeId":1}}}""") +
+                    harness.serverTextFrame("""{"id":6,"result":{"nodeId":4}}""") +
+                    empty(7) +
+                    harness.serverTextFrame(harness.quad(8)) +
+                    harness.serverTextFrame(harness.metrics(9))
+            )
+        var typed = false
+        val service =
+            harness.service(
+                byteArrayOf(),
+                sockets = BrowserServiceTest.CHROME,
+                open = { page },
+                content = { Rect(0, 283, 1080, 2339) },
+                touch = { _, _ -> ActionResult(ok = false, backend = "inject") },
+                type = {
+                    typed = true
+                    ActionResult(ok = true, backend = "inject")
+                },
+            )
+        val result = harness.virtual {
+            service.text(TAB, BrowserTextRequest(text = "hi", selector = "input", input = TOUCH))
+        }
+        // The field never got focus, so the text would have gone to the one that had it.
+        assertFalse(typed)
+        assertFalse(result.ok)
+    }
+
+    @Test
     fun `touch wakes only when asked`() {
         val page = harness.socket(harness.switched() + empty(1) + harness.visibility(2, "visible"))
         val wakes = mutableListOf<Boolean>()
