@@ -51,6 +51,22 @@ private fun nonRootParent(index: AxIndex, id: String): Pair<String, JsonObject>?
     return up to parent
 }
 
+/**
+ * The part of [frame] the page covers. [frame] says where the page starts on screen, but can reach
+ * below the page: Chrome's content view runs under the keyboard's accessory bar and its bottom
+ * inset when it has no page nodes, as docs/device-notes.md records. So the viewport's size on
+ * screen trims it.
+ */
+internal fun pageOnScreen(frame: Rect, metrics: JsonObject): Rect {
+    val view = viewport(metrics)
+    return Rect(
+        frame.left,
+        frame.top,
+        min(frame.right, frame.left + view.deviceWidth.roundToInt()),
+        min(frame.bottom, frame.top + view.deviceHeight.roundToInt()),
+    )
+}
+
 internal fun screenTarget(quads: JsonArray, metrics: JsonObject, content: Rect): Rect {
     val viewport = viewport(metrics)
     val scaleX = viewport.deviceWidth / viewport.cssWidth
@@ -144,9 +160,14 @@ internal fun cdpHumanGesture(
     return human.copy(pointers = css)
 }
 
-/** CSS pixels per device pixel, from Chrome's viewport. One value is the usual dip scale. */
-internal fun dipScale(metrics: JsonObject): Float = dipScale(viewport(metrics)).x.toFloat()
+/**
+ * Device pixels per CSS pixel on a page that is not zoomed. DevTools takes a finger's size this
+ * way: Chrome divides it by the pinch zoom itself, as it does a hardware touch's.
+ */
+internal fun dipScale(metrics: JsonObject): Float =
+    viewport(metrics).let { (dipScale(it).x / it.zoom).toFloat() }
 
+/** Pixels of the screen a CSS pixel covers, pinch zoom included. */
 private fun dipScale(frame: Viewport): Dip =
     Dip(x = frame.deviceWidth / frame.cssWidth, y = frame.deviceHeight / frame.cssHeight)
 
@@ -358,19 +379,28 @@ private fun viewport(metrics: JsonObject): Viewport {
     if (!positive(cssWidth, cssHeight, deviceWidth, deviceHeight)) {
         throw ApiException(502, "cdp_error", "Chrome did not return viewport metrics")
     }
+    val zoom = device?.num("scale")?.takeIf { it > 0.0 } ?: 1.0
     return Viewport(
         cssWidth = cssWidth,
         cssHeight = cssHeight,
-        deviceWidth = deviceWidth,
-        deviceHeight = deviceHeight,
+        deviceWidth = deviceWidth * zoom,
+        deviceHeight = deviceHeight * zoom,
+        zoom = zoom,
     )
 }
 
+/**
+ * The part of the page that shows, in the CSS pixels DevTools places boxes and points in, and in
+ * the device pixels it covers on screen. Pinch zoom shrinks the CSS size, and Chrome's own device
+ * size leaves the zoom out, so [viewport] multiplies it back in.
+ */
 private data class Viewport(
     val cssWidth: Double,
     val cssHeight: Double,
     val deviceWidth: Double,
     val deviceHeight: Double,
+    /** Pinch zoom, 1 when the page is at its own size. */
+    val zoom: Double,
 )
 
 private class AxIndex(tree: JsonObject) {

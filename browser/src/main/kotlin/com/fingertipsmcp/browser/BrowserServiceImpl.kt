@@ -1,7 +1,6 @@
 package com.fingertipsmcp.browser
 
 import com.fingertipsmcp.core.BaseBrowser
-import com.fingertipsmcp.core.holdsStill
 import com.fingertipsmcp.core.settled
 import com.fingertipsmcp.input.SwipeSpec
 import com.fingertipsmcp.input.TouchscreenAxes
@@ -181,7 +180,6 @@ class BrowserServiceImpl(
             unanswered = unanswered,
         )
     @Volatile private var stateSource: String? = null
-    private val pageNodes = PageNodes(showPackage) { pkg -> contentBounds(pkg) }
     private val pageInput: PageInputs by lazy {
         desktopInput?.let {
             DesktopPageInput(locator::quads, it, select = { id -> selection.forUse(id) })
@@ -192,7 +190,7 @@ class BrowserServiceImpl(
                 gestureAt = gestureAt,
                 pressKey = pressKey,
                 typeText = typeText,
-                pageBounds = ::pageBounds,
+                pageBounds = contentBounds,
                 appUp = { pkg -> appUp(pkg) },
                 quads = locator::quads,
                 focusNode = locator::focus,
@@ -729,20 +727,6 @@ class BrowserServiceImpl(
     }
 
     /**
-     * Where [pkg]'s page is drawn, with its nodes brought back if Chrome turned them off. Bringing
-     * them back moves the page, so anything read from the page comes after this.
-     */
-    private suspend fun pageBounds(cdp: CdpSession, pkg: String?): Rect =
-        pageNodes.restoring(
-            pkg,
-            moved = {
-                holdsStill(LAYOUT_STILL_MS, LAYOUT_GAP_MS) { cdp.call("Page.getLayoutMetrics") }
-            },
-        ) {
-            contentBounds(pkg)
-        }
-
-    /**
      * Chrome holds a touch for a hidden tab and plays it once Chrome shows, so a cdp touch is
      * refused up front rather than left to land later. [requireShowing] covers a background tab
      * while Chrome is on screen.
@@ -773,8 +757,6 @@ class BrowserServiceImpl(
         const val MAX_CONSOLE_MS = 5_000L
         const val MAX_SNAPSHOT_NODES = 5_000
         const val APPEAR_MS = 5_000L
-        const val LAYOUT_STILL_MS = 2_000L
-        const val LAYOUT_GAP_MS = 200L
         const val SHOWING_MS = 2_000L
         const val SHOW_ATTEMPTS = 3
     }

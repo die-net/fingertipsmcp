@@ -54,11 +54,14 @@ public data class UiSnapshot(
     val compact: String? = null,
     /** How many secrets were masked when `redact` was set. */
     val redacted: Int = 0,
-    /** True when Chrome turned off a page's nodes, so the snapshot shows none of what is in it. */
+    /**
+     * True when a page on screen has no accessibility nodes, so the snapshot shows none of what is
+     * in it. Chrome 158 and later build none for FingertipsMCP, and older Chrome turns them off.
+     */
     val pageNodesOff: Boolean = false,
 )
 
-/** The `error` of a call that needs a page's nodes while Chrome has them turned off. */
+/** The `error` of a call that needs a page's accessibility nodes while the page has none. */
 public const val PAGE_NODES_OFF: String = "page_nodes_off"
 
 @Serializable

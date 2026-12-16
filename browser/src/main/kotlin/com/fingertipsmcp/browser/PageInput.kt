@@ -34,10 +34,11 @@ internal class PageInput(
     private val pressKey: suspend (KeyRequest) -> ActionResult,
     private val typeText: suspend (TextRequest) -> ActionResult,
     /**
-     * Where the app's page is drawn on screen; fails with `content_unavailable` when it is not.
-     * Call it before reading a box, since it can move the page.
+     * Where the app's page starts on screen, and the most of it the page can cover, which
+     * [pageOnScreen] trims to the page's viewport. Fails with `content_unavailable` when the page
+     * is not shown.
      */
-    private val pageBounds: suspend (CdpSession, String?) -> Rect,
+    private val pageBounds: suspend (String?) -> Rect,
     /** Brings the app up when it is not in front, and fails when it does not come. */
     private val appUp: suspend (String?) -> Unit,
     private val quads: suspend (CdpSession, String, TapTarget) -> JsonArray,
@@ -89,9 +90,10 @@ internal class PageInput(
             BrowserInput.AUTO,
             BrowserInput.TOUCH -> {
                 showTab(cdp, pkg)
-                val content = pageBounds(cdp, pkg)
+                val frame = pageBounds(pkg)
                 val ends = swipeEnds(cdp, id, request)
                 val metrics = cdp.call("Page.getLayoutMetrics")
+                val content = pageOnScreen(frame, metrics)
                 swipeAt(
                     screenPoint(ends.first.x, ends.first.y, metrics, content),
                     screenPoint(ends.second.x, ends.second.y, metrics, content),
@@ -132,8 +134,9 @@ internal class PageInput(
             BrowserInput.AUTO,
             BrowserInput.TOUCH -> {
                 showTab(cdp, pkg)
-                val content = pageBounds(cdp, pkg)
+                val frame = pageBounds(pkg)
                 val metrics = cdp.call("Page.getLayoutMetrics")
+                val content = pageOnScreen(frame, metrics)
                 val mapped =
                     request.pointers.map { path ->
                         path.map { point ->
@@ -240,9 +243,10 @@ internal class PageInput(
         humanize: Boolean,
     ): ActionResult {
         showTab(cdp, pkg)
-        val content = pageBounds(cdp, pkg)
+        val frame = pageBounds(pkg)
         val boxes = quads(cdp, id, wanted)
-        return touchAt(screenTarget(boxes, cdp.call("Page.getLayoutMetrics"), content), humanize)
+        val metrics = cdp.call("Page.getLayoutMetrics")
+        return touchAt(screenTarget(boxes, metrics, pageOnScreen(frame, metrics)), humanize)
     }
 
     private suspend fun cdpTap(
@@ -342,9 +346,10 @@ internal class PageInput(
         when (input) {
             BrowserInput.AUTO,
             BrowserInput.TOUCH -> {
-                val content = pageBounds(cdp, pkg)
+                val frame = pageBounds(pkg)
                 val boxes = quads(cdp, id, focus)
-                val rect = screenTarget(boxes, cdp.call("Page.getLayoutMetrics"), content)
+                val metrics = cdp.call("Page.getLayoutMetrics")
+                val rect = screenTarget(boxes, metrics, pageOnScreen(frame, metrics))
                 // Humanized like any other touch: the request has no switch for it.
                 touchAt(rect, true).takeUnless { it.ok }
             }

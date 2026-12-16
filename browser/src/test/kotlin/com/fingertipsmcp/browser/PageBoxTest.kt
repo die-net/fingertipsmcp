@@ -15,6 +15,13 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PageBoxTest {
+    /** The Android 12 test phone's viewport, pinched to 2.63 times. */
+    private val zoomed =
+        ApiJson.parseToJsonElement(
+                """{"cssVisualViewport":{"clientWidth":149.23634338,"clientHeight":248.31268311},"visualViewport":{"clientWidth":410.39993286,"clientHeight":682.85986328,"scale":2.6315794}}"""
+            )
+            .jsonObject
+
     @Test
     fun `uses the parent box`() {
         val tree =
@@ -93,6 +100,19 @@ class PageBoxTest {
         val point = screenPoint(100f, 200f, metrics(pageY = 0.0), CONTENT)
         assertEquals(262.50f, point.x, 0.05f)
         assertEquals(808.00f, point.y, 0.05f)
+    }
+
+    @Test
+    fun `a zoomed point is scaled`() {
+        // At 2.75 device pixels per CSS pixel, each one covers 7.24 of the screen.
+        val point = screenPoint(100f, 200f, zoomed, Rect(0, 231, 1080, 2028))
+        assertEquals(723.68f, point.x, 0.05f)
+        assertEquals(1678.37f, point.y, 0.05f)
+    }
+
+    @Test
+    fun `a cdp finger leaves zoom out`() {
+        assertEquals(2.75f, dipScale(zoomed), 0.001f)
     }
 
     @Test

@@ -113,6 +113,7 @@ internal class TreeHost(private val client: () -> ITreeClient?) {
             "keyboard",
             "pinpad",
             "contentBounds",
+            "pageNodesOff",
             "windowTitle" -> read(op, body)
             "setHold",
             "invalidate" -> sessionOp(op, body)
@@ -141,6 +142,10 @@ internal class TreeHost(private val client: () -> ITreeClient?) {
             "contentBounds" -> {
                 val call = json.decodeFromString(serializer<TreePackageCall>(), body)
                 json.encodeToString(content.find(call.packageName))
+            }
+            "pageNodesOff" -> {
+                val call = json.decodeFromString(serializer<TreePackageCall>(), body)
+                json.encodeToString(TreeFound(content.nodesOff(call.packageName)))
             }
             "windowTitle" -> {
                 val call = json.decodeFromString(serializer<TreeTitleCall>(), body)
