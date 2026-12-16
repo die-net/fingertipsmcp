@@ -131,6 +131,10 @@ class TreeSession(
     fun contentBounds(packageName: String): Rect =
         decode(rpc("contentBounds", encode(TreePackageCall(packageName))))
 
+    /** Whether [packageName] has a page on screen with its accessibility nodes off. */
+    fun pageNodesOff(packageName: String): Boolean =
+        decode<TreeFound>(rpc("pageNodesOff", encode(TreePackageCall(packageName)))).found
+
     fun windowTitle(text: String): Boolean {
         val found = decode<TreeFound>(rpc("windowTitle", encode(TreeTitleCall(text))))
         return found.found

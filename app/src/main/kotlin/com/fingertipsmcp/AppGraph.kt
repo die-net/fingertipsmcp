@@ -2,6 +2,7 @@ package com.fingertipsmcp
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
 import android.os.RemoteException
@@ -225,6 +226,8 @@ class AppGraph(
                 PageNodes(
                     start = { pkg -> launchPackage(pkg) },
                     bounds = { pkg -> tree.contentBounds(pkg) },
+                    nodesOff = { pkg -> tree.pageNodesOff(pkg) },
+                    version = ::versionOf,
                 ),
         )
     val clipboard: ClipboardService = ClipboardServiceImpl(context, helper, input, ioDispatcher)
@@ -375,6 +378,14 @@ class AppGraph(
         if (now.screen != ScreenState.ON || now.keyguard.locked) return false
         return topPackage() == pkg
     }
+
+    /** The version name of [pkg], or null when it is not installed. */
+    private fun versionOf(pkg: String): String? =
+        try {
+            context.packageManager.getPackageInfo(pkg, 0).versionName
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
 
     private suspend fun launchPackage(pkg: String): ActivityStart =
         shell.startActivity(

@@ -180,72 +180,54 @@ class BrowserTouchTest {
     }
 
     /**
-     * A tap's page socket when its nodes were off: the layout is read until it holds still after
-     * the start, with [moving] reads of it still moving, and only then the element's box.
+     * Chrome 158 on the Android 12 test phone, with the keyboard up: no page nodes, so the helper
+     * gives the content view from the toolbar's bottom down to the keyboard's accessory bar, and
+     * the page's viewport is 817 px tall.
      */
-    private fun restoredPage(moving: Int = 0): StallingSocket {
-        val layout =
-            (5 until 5 + moving).map { harness.metrics(it).replace("\"pageY\":0", "\"pageY\":40") }
-        val still = 5 + moving
-        val firstId = still + 2
-        return harness.socket(
-            harness.switched() +
-                empty(1) +
-                harness.visibility(2, "visible") +
-                layout.fold(byteArrayOf()) { all, frame -> all + harness.serverTextFrame(frame) } +
-                harness.serverTextFrame(harness.metrics(still)) +
-                harness.serverTextFrame(harness.metrics(still + 1)) +
-                harness.serverTextFrame("""{"id":$firstId,"result":{"root":{"nodeId":1}}}""") +
-                harness.serverTextFrame("""{"id":${firstId + 1},"result":{"nodeId":4}}""") +
-                empty(firstId + 2) +
-                harness.serverTextFrame(harness.quad(firstId + 3)) +
-                harness.serverTextFrame(harness.metrics(firstId + 4))
-        )
-    }
+    private val bareFrame = Rect(0, 231, 1080, 1224)
+    private val keyboardUp =
+        """{"cssVisualViewport":{"pageX":0,"pageY":0,"clientWidth":392.727294921875,""" +
+            """"clientHeight":297.0909118652344},"visualViewport":{"clientWidth":1080,""" +
+            """"clientHeight":817,"scale":1}}"""
 
-    private fun nodesOff() = ApiException(409, "page_nodes_off", "Chrome turned the nodes off")
+    /**
+     * The same phone on Chrome 159 with the keyboard down, the toolbar shown, and the page pinched
+     * to 2.63 times its size.
+     */
+    private val zoomed =
+        """{"cssVisualViewport":{"pageX":124.727,"pageY":186.182,"clientWidth":149.23634338,""" +
+            """"clientHeight":248.31268311},"visualViewport":{"clientWidth":410.39993286,""" +
+            """"clientHeight":682.85986328,"scale":2.63157940}}"""
 
     @Test
-    fun `a start moves the page first`() {
-        // A start hides the keyboard, so a box read before it is where the page used to be. The
-        // tap missed its button 9 of 9 times on the phone.
-        val page = restoredPage(moving = 1)
-        val launched = mutableListOf<String>()
-        val service =
-            harness.service(
-                byteArrayOf(),
-                sockets = BrowserServiceTest.CHROME,
-                open = { page },
-                content = {
-                    if (launched.isEmpty()) throw nodesOff()
-                    Rect(0, 283, 1080, 2339)
-                },
-                showPackage = { launched += it },
-                touch = { _, _ -> ActionResult(ok = true, backend = "inject") },
+    fun `no nodes, touch in viewport`() {
+        // The button runs from 270 to 320 CSS px, past the viewport's bottom at 297, where the
+        // accessory bar covers it. The touch stays on the part above.
+        val touched = tapped(bareFrame, "[100,270,200,270,200,320,100,320]", keyboardUp)
+        assertEquals(listOf(Rect(275, 973, 550, 1048)), touched)
+    }
+
+    @Test
+    fun `a zoomed page is scaled`() {
+        // Boxes are in the page's CSS pixels from the corner that shows, and each one covers
+        // 2.75 * 2.63 pixels of the screen.
+        val touched = tapped(Rect(0, 231, 1080, 2028), "[20,40,70,40,70,65,20,65]", zoomed)
+        assertEquals(listOf(Rect(145, 520, 507, 701)), touched)
+    }
+
+    /** Where a tap on a box at [quad] touches the screen. It fails if the tap starts Chrome. */
+    private fun tapped(frame: Rect, quad: String, metrics: String): List<Rect> {
+        val page =
+            harness.socket(
+                harness.switched() +
+                    empty(1) +
+                    harness.visibility(2, "visible") +
+                    harness.serverTextFrame("""{"id":5,"result":{"root":{"nodeId":1}}}""") +
+                    harness.serverTextFrame("""{"id":6,"result":{"nodeId":4}}""") +
+                    empty(7) +
+                    harness.serverTextFrame("""{"id":8,"result":{"quads":[$quad]}}""") +
+                    harness.serverTextFrame("""{"id":9,"result":$metrics}""")
             )
-        harness.virtual {
-            service.tap(TAB, BrowserTapRequest(selector = "a", humanize = false, waitMs = 0))
-        }
-        val read = page.methods().dropWhile { it != "Page.getLayoutMetrics" }
-        assertEquals(
-            listOf(
-                "Page.getLayoutMetrics",
-                "Page.getLayoutMetrics",
-                "Page.getLayoutMetrics",
-                "DOM.getDocument",
-                "DOM.querySelector",
-                "DOM.scrollIntoViewIfNeeded",
-                "DOM.getContentQuads",
-                "Page.getLayoutMetrics",
-            ),
-            read,
-        )
-    }
-
-    @Test
-    fun `nodes off come back`() {
-        // Chrome turned the page's nodes off, with nothing over the page. Starting it undoes that.
-        val page = restoredPage()
         val launched = mutableListOf<String>()
         val touched = mutableListOf<Rect>()
         val service =
@@ -253,10 +235,7 @@ class BrowserTouchTest {
                 byteArrayOf(),
                 sockets = BrowserServiceTest.CHROME,
                 open = { page },
-                content = {
-                    if (launched.isEmpty()) throw nodesOff()
-                    Rect(0, 283, 1080, 2339)
-                },
+                content = { frame },
                 showPackage = { launched += it },
                 touch = { hit, _ ->
                     touched += hit
@@ -266,8 +245,8 @@ class BrowserTouchTest {
         harness.virtual {
             service.tap(TAB, BrowserTapRequest(selector = "a", humanize = false, waitMs = 0))
         }
-        assertEquals(listOf("com.android.chrome"), launched)
-        assertEquals(1, touched.size)
+        assertEquals(emptyList<String>(), launched)
+        return touched
     }
 
     @Test
@@ -280,33 +259,12 @@ class BrowserTouchTest {
                 byteArrayOf(),
                 sockets = BrowserServiceTest.CHROME,
                 open = { page },
-                content = { throw nodesOff() },
+                content = { bareFrame },
                 showPackage = { launched += it },
                 type = { ActionResult(ok = true, backend = "inject") },
             )
         harness.virtual { service.text(TAB, BrowserTextRequest(text = "hi", input = TOUCH)) }
         assertEquals(emptyList<String>(), launched)
-    }
-
-    @Test
-    fun `nodes that stay off fail once`() {
-        val page = restoredPage()
-        val launched = mutableListOf<String>()
-        val service =
-            harness.service(
-                byteArrayOf(),
-                sockets = BrowserServiceTest.CHROME,
-                open = { page },
-                content = { throw nodesOff() },
-                showPackage = { launched += it },
-            )
-        val error = harness.virtual {
-            harness.failure {
-                service.tap(TAB, BrowserTapRequest(selector = "a", humanize = false, waitMs = 0))
-            }
-        }
-        assertEquals("page_nodes_off", error)
-        assertEquals(listOf("com.android.chrome"), launched)
     }
 
     @Test
@@ -321,7 +279,7 @@ class BrowserTouchTest {
                 sockets = BrowserServiceTest.CHROME,
                 open = { page },
                 inFront = { asks++ > 0 },
-                content = { throw nodesOff() },
+                content = { bareFrame },
                 showPackage = { launched += it },
                 press = { ActionResult(ok = true, backend = "inject") },
             )
