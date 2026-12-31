@@ -40,7 +40,7 @@ The screen lease and tab ownership are keyed by holder, so the viewer and every 
 - The app keeps sessions in memory, so restarting it ends them all. Clients see 404 and start again. FingertipsMCP saves the ids of tabs that sessions opened and closes any that are left when it starts, so a restart does not strand them. It does this once per start, when the helper first connects; a helper that restarts later leaves live sessions' tabs alone. Tabs a session only claimed are not saved, since they were not its to close.
 - `/mcp` answers POSTs with JSON and refuses the GET stream with 405, which the spec allows. It sends no progress, since the wait for the screen is capped at 60 seconds and nothing depends on it.
 
-`initialize` returns `instructions`, a short overview for the model: the phone is shared, which calls wait for the screen and for how long, that reading tabs and `cdp` input need no screen, `screen_release`, `session_start` for parallel work, and how to keep calls few. Clients decide whether the model sees them. Claude Code does. Where a client doesn't, the tool descriptions carry the details.
+`initialize` returns `instructions`, a short overview for the model: the device is shared, browser work runs in the background, the screen is taken in turns (tools that use it wait up to 60 s, then fail with `screen_busy`), `screen_release`, `session_start` for subagents and parallel tasks, and to act by selector and then make one `wait_for` call. Clients decide whether the model sees them, and some clients' subagents don't see them. The tool descriptions carry what a call needs.
 
 ### Sessions for subagents
 

@@ -270,6 +270,14 @@ class FeatureGroupTest {
         assertTrue(tap.description.contains("mouse"), tap.description)
         val shot = tools.first { it.name == "screenshot" }
         assertTrue(shot.description.endsWith("Uses the screen."), shot.description)
+        val info = tools.first { it.name == "device_info" }
+        assertTrue(
+            info.description.endsWith(
+                "Tools whose descriptions say Uses the screen wait up to 60 s for it, then fail " +
+                    "with screen_busy."
+            ),
+            info.description,
+        )
         val phoneTap =
             visibleMcpTools(Scope.entries.toSet(), api.services, api.capabilities).first {
                 it.name == "browser_tap"
@@ -281,13 +289,13 @@ class FeatureGroupTest {
 
     @Test
     fun `instructions name the product`() {
-        val desktop = mcpInstructions(Scope.entries.toSet(), Product.CHROME, desk.groups)
+        val desktop = mcpInstructions(Scope.entries.toSet(), Product.CHROME)
         assertTrue(desktop.startsWith("FingertipsMCP drives one Chrome browser"), desktop)
         assertFalse(desktop.contains("phone"), desktop)
-        assertFalse(desktop.contains("snapshot or screenshot true"), desktop)
-        val phone = mcpInstructions(Scope.entries.toSet(), Product.ANDROID, api.services.groups)
+        assertTrue(desktop.contains("the browser's one mouse and keyboard"), desktop)
+        val phone = mcpInstructions(Scope.entries.toSet(), Product.ANDROID)
         assertTrue(phone.startsWith("FingertipsMCP drives one Android phone"), phone)
-        assertTrue(phone.contains("snapshot or screenshot true"), phone)
+        assertFalse(phone.contains("mouse and keyboard"), phone)
     }
 
     @Test
