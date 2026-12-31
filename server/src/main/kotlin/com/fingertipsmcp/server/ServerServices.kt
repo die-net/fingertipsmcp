@@ -96,9 +96,10 @@ data class Product(
     val title: String,
     /** What the product drives, for the MCP instructions, such as "one Android phone". */
     val drives: String,
-    /** What parallel tasks share, for the MCP instructions, such as "phone". */
-    val device: String,
-    /** How browser work shares the screen, as a line of the MCP instructions. */
+    /**
+     * How browser work relates to the screen, for the MCP instructions. It ends with the clause
+     * that says the screen is taken in turns, which the instructions continue with the wait.
+     */
     val backgroundWork: String,
     /** What letting the screen go with cleanup does, for `screen_release` and its REST twin. */
     val releaseCleanup: String,
@@ -116,11 +117,9 @@ data class Product(
                 name = "fingertips-android",
                 title = "FingertipsMCP for Android",
                 drives = "one Android phone",
-                device = "phone",
                 backgroundWork =
-                    "Start browser work in the background, unless you already know the page " +
-                        "does not work there. Take the screen only for what needs it, such as " +
-                        "apps or a captcha.",
+                    "Browser work runs in the background, side by side. Only the screen is taken " +
+                        "in turns",
                 releaseCleanup =
                     "FingertipsMCP hides the keyboard and goes home before the next client gets " +
                         "it, and locks the phone if no one is waiting and it was locked before.",
@@ -132,10 +131,10 @@ data class Product(
                 name = "fingertips-chrome",
                 title = "FingertipsMCP for Chrome",
                 drives = "one Chrome browser",
-                device = "browser",
                 backgroundWork =
-                    "Reading and scripts run in the background. Clicks, scrolls, and typing use " +
-                        "the screen, which here is the browser's one mouse and keyboard.",
+                    "Reading and scripts run in the background, side by side. Clicks, scrolls, " +
+                        "and typing use the screen, which here is the browser's one mouse and " +
+                        "keyboard. It is taken in turns",
                 releaseCleanup =
                     "The browser goes back to a blank tab, so yours is hidden until you act on it.",
                 browserInput = BrowserInputPolicy.DESKTOP,

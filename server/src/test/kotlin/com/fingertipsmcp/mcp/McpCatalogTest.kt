@@ -201,11 +201,23 @@ class McpCatalogTest {
         assertTrue(reduced.description.contains("node ids are not stable"))
     }
 
-    /** Clients such as Legwork drop the `initialize` instructions, so the tools say it too. */
+    /**
+     * Some clients, and some clients' subagents, never see the `initialize` instructions, so the
+     * tools say it too.
+     */
     @Test
     fun `tools say sharing is normal`() {
         val tools = phoneTools(Scope.entries.toSet(), allOn()).associateBy { it.name }
         assertTrue(tools.getValue("device_info").description.contains("at the same time"))
+        assertTrue(
+            tools
+                .getValue("device_info")
+                .description
+                .endsWith(
+                    "Tools whose descriptions say Uses the screen wait up to 60 s for it, then " +
+                        "fail with screen_busy."
+                )
+        )
         assertTrue(tools.getValue("browser_open").description.contains("start in the background"))
         assertTrue(
             tools.getValue("screen_release").description.contains("goes back to the background")

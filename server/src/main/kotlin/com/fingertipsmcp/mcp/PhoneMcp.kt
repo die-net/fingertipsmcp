@@ -244,7 +244,7 @@ private fun phoneServer(
                         },
                 )
         ),
-        instructions = mcpInstructions(scopes, product, services.groups),
+        instructions = mcpInstructions(scopes, product),
     ) {
         tools.forEach { tool ->
             addTool(
